@@ -415,7 +415,9 @@ static int pdu_parse_number(const uint8_t *pdu, size_t pdu_length,
 
 	if ((toa & TP_A_TON) == TP_A_TON_ALPHANUMERIC) {
 		uint16_t number16tmp[num_len];
-		res = gsm7_unpack_decode((const char*)pdu + i, syms, number16tmp, num_len, 0, 0, 0);
+		/* TS 23.040 section 9.1.2.5 counts useful semi-octets.
+		 * Round up only when advancing past the address. */
+		res = gsm7_unpack_decode((const char*)pdu + i, digits, number16tmp, num_len, 0, 0, 0);
 		if (res < 0) return -EINVAL;
 		res = ucs2_to_utf8(number16tmp, res, number, num_len);
 		i += syms / 2;
