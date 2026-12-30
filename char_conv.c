@@ -182,7 +182,27 @@ EXPORT_DEF ssize_t gsm7_pack(const uint16_t *in, size_t in_length, char *out, si
 	/* return total string length in nibbles, excluding terminating zero */
 	return x * 2 - (out_padding == 1 || out_padding == 2 || out_padding == 3 ? 1 : 0);
 }
-EXPORT_DEF ssize_t gsm7_unpack_decode(const char *in, size_t in_nibbles, uint16_t *out, size_t out_size, unsigned in_padding, uint8_t ls, uint8_t ss)
+
+/* TS 23.038 section 6.2.1.1: use the default alphabet for unassigned
+ * extensions and a space for double ESC. Keep addresses on one line. */
+static uint16_t gsm7_address_char(uint8_t code, int esc)
+{
+	if (esc) {
+		uint16_t ext = LUT_GSM7_SS16[0][code];
+		if (code == 0x1b || ext == '\f')
+			return ' ';
+		/* Empty cells in this table contain 0, U+0600 or U+2000. */
+		if (ext && ext != 0x0600 && ext != 0x2000)
+			return ext;
+	}
+	uint16_t val = LUT_GSM7_LS16[0][code];
+	if (val == '\n' || val == '\r')
+		return ' ';
+	return val;
+}
+
+static ssize_t gsm7_unpack(const char *in, size_t in_nibbles, uint16_t *out, size_t out_size,
+	unsigned in_padding, uint8_t ls, uint8_t ss, int address)
 {
 	if (ls > 13) ls = 0;
 	if (ss > 13) ss = 0;
@@ -219,7 +239,14 @@ EXPORT_DEF ssize_t gsm7_unpack_decode(const char *in, size_t in_nibbles, uint16_
 			in_padding -= 7;
 			value >>= 7;
 			{
-				uint16_t val = (esc ? LUT_GSM7_SS16 : LUT_GSM7_LS16)[esc ? ss : ls][value & 0x7f];
+				uint8_t code = value & 0x7f;
+				uint16_t val;
+				if (address)
+					val = gsm7_address_char(code, esc);
+				else if (esc)
+					val = LUT_GSM7_SS16[ss][code];
+				else
+					val = LUT_GSM7_LS16[ls][code];
 				if (val == 0x1b) {
 					esc = 1;
 				} else {
@@ -235,4 +262,14 @@ EXPORT_DEF ssize_t gsm7_unpack_decode(const char *in, size_t in_nibbles, uint16_
 	}
 
 	return x;
+}
+
+EXPORT_DEF ssize_t gsm7_unpack_decode(const char *in, size_t in_nibbles, uint16_t *out, size_t out_size, unsigned in_padding, uint8_t ls, uint8_t ss)
+{
+	return gsm7_unpack(in, in_nibbles, out, out_size, in_padding, ls, ss, 0);
+}
+
+EXPORT_DEF ssize_t gsm7_unpack_address(const char *in, size_t in_nibbles, uint16_t *out, size_t out_size)
+{
+	return gsm7_unpack(in, in_nibbles, out, out_size, 0, 0, 0, 1);
 }
