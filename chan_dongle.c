@@ -572,7 +572,7 @@ e_restart:
 
 static inline int start_monitor (struct pvt * pvt)
 {
-	if (ast_pthread_create_background (&pvt->monitor_thread, NULL, do_monitor_phone, pvt) < 0)
+	if (ast_pthread_create_background (&pvt->monitor_thread, NULL, do_monitor_phone, pvt) != 0)
 	{
 		pvt->monitor_thread = AST_PTHREADT_NULL;
 		return 0;
@@ -662,11 +662,19 @@ static int pvt_discovery(struct pvt * pvt)
 	return ! resolved;
 }
 
+static int set_tty_nonblocking(int fd, const char *dev)
+{
+	int flags = fcntl(fd, F_GETFL);
+	if (flags == -1 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) == -1) {
+		ast_log(LOG_WARNING, "Cannot set O_NONBLOCK on %s: %s\n", dev, strerror(errno));
+		return -1;
+	}
+	return 0;
+}
+
 #/* */
 static void pvt_start(struct pvt * pvt)
 {
-	long flags;
-
 	/* prevent start_monitor() multiple times and on turned off devices */
 	if (pvt->connected || pvt->desired_state != DEV_STATE_STARTED) {
 		// || (pvt->monitor_thread != AST_PTHREADT_NULL &&
@@ -693,19 +701,13 @@ static void pvt_start(struct pvt * pvt)
 		goto cleanup_datafd;
 	}
 
-	if (!start_monitor(pvt)) {
+	/* Asterisk can call channel_read() without pending audio. A blocking
+	 * read holding the device lock would prevent hangup processing. */
+	if (set_tty_nonblocking(pvt->data_fd, PVT_STATE(pvt, data_tty)) < 0 ||
+	    set_tty_nonblocking(pvt->audio_fd, PVT_STATE(pvt, audio_tty)) < 0 ||
+	    !start_monitor(pvt)) {
 		goto cleanup_audiofd;
 	}
-
-	/* Set data_fd and audio_fd to non-blocking. This appears to fix
-	 * incidental deadlocks occurring with Asterisk 12+ or with
-	 * jitterbuffer enabled. Apparently Asterisk can call the
-	 * (audio) read function for sockets that don't have data to
-	 * read(). */
-	flags = fcntl(pvt->data_fd, F_GETFL);
-	fcntl(pvt->data_fd, F_SETFL, flags | O_NONBLOCK);
-	flags = fcntl(pvt->audio_fd, F_GETFL);
-	fcntl(pvt->audio_fd, F_SETFL, flags | O_NONBLOCK);
 
 	pvt->connected = 1;
 	pvt->current_state = DEV_STATE_STARTED;
@@ -715,8 +717,10 @@ static void pvt_start(struct pvt * pvt)
 
 cleanup_audiofd:
 	closetty(pvt->audio_fd, &pvt->alock);
+	pvt->audio_fd = -1;
 cleanup_datafd:
 	closetty(pvt->data_fd, &pvt->dlock);
+	pvt->data_fd = -1;
 }
 
 #/* */
