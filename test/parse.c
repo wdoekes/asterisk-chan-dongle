@@ -233,6 +233,41 @@ void test_parse_cmgr()
 		const char *input;
 		struct check_result result;
 	} cases[] = {
+		/* Undefined extensions fall back to the default alphabet. Keep the suffix. */
+		{ "+CMGR: 0,,18\r\n039121430007D0C14D50080000421010000000000141",
+			{ .res = 0, .oa = "AAB", .msg_utf8 = "A" }
+		},
+		{ "+CMGR: 0,,18\r\n039121430007D0C10D40080000421010000000000141",
+			{ .res = 0, .oa = "A@B", .msg_utf8 = "A" }
+		},
+		{ "+CMGR: 0,,18\r\n039121430007D0C1CD5F080000421010000000000141",
+			{ .res = 0, .oa = "AàB", .msg_utf8 = "A" }
+		},
+		/* Double ESC, LF, CR and page break in the address. */
+		{ "+CMGR: 0,,18\r\n039121430007D0C1CD46080000421010000000000141",
+			{ .res = 0, .oa = "A B", .msg_utf8 = "A" }
+		},
+		{ "+CMGR: 0,,17\r\n039121430006D04185100000421010000000000141",
+			{ .res = 0, .oa = "A B", .msg_utf8 = "A" }
+		},
+		{ "+CMGR: 0,,17\r\n039121430006D0C186100000421010000000000141",
+			{ .res = 0, .oa = "A B", .msg_utf8 = "A" }
+		},
+		{ "+CMGR: 0,,18\r\n039121430007D0C18D42080000421010000000000141",
+			{ .res = 0, .oa = "A B", .msg_utf8 = "A" }
+		},
+		/* Preserve defined extensions and line/page breaks in the SMS body. */
+		{ "+CMGR: 0,,23\r\n039121430007D01BCAA60C00004210100000000006414563A31002",
+			{ .res = 0, .oa = "^€", .msg_utf8 = "A\n\r\fB" }
+		},
+		/* Turkish single shift applies to the message only (ESC 0x47). */
+		{ "+CMGR: 0,,24\r\n039121434007D0C1CD51080000421010000000000703240101D81C01",
+			{ .res = 0, .oa = "AGB", .msg_utf8 = "Ğ" }
+		},
+		/* A trailing ESC still leaves the preceding text intact. */
+		{ "+CMGR: 0,,17\r\n039121430006D041E1060000421010000000000141",
+			{ .res = 0, .oa = "AB", .msg_utf8 = "A" }
+		},
 		/* Same seven address octets, with either seven or eight useful septets. */
 		{ "+CMGR: 0,,21\r\n03912143000DD0D3AC938AA4C9000000421010000000000141",
 			{ .res = 0, .oa = "SYNTH42", .msg_utf8 = "A" }
