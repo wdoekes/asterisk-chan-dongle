@@ -823,7 +823,8 @@ static int discovery_restart(public_state_t * state)
 		pthread_kill(state->discovery_thread, SIGURG);
 	} else {
 		/* Start a new monitor */
-		if (ast_pthread_create_background(&state->discovery_thread, NULL, do_discovery, state) < 0) {
+		if (ast_pthread_create_background(&state->discovery_thread, NULL, do_discovery, state) != 0) {
+			state->discovery_thread = AST_PTHREADT_NULL;
 			ast_mutex_unlock(&state->discovery_lock);
 			ast_log(LOG_ERROR, "Unable to start discovery thread\n");
 			return -1;
