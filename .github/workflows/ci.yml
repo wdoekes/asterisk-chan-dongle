@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+
+  # Build against pre-packaged Asterisk header tarballs, for versions
+  # that are no longer shipped by any maintained distribution.
+  legacy:
+    name: Asterisk ${{ matrix.asterisk_version }} (headers tarball)
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        asterisk_version: ['13', '14', '16']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake make gcc libsqlite3-dev
+
+      - name: Download Asterisk ${{ matrix.asterisk_version }} headers
+        env:
+          ASTVER: ${{ matrix.asterisk_version }}
+        run: |
+          wget -q http://junk.devs.nu/a/asterisk/asterisk-$ASTVER-include.tar.bz2
+          tar jxf asterisk-$ASTVER-include.tar.bz2
+
+      - name: Bootstrap and configure
+        env:
+          ASTVER: ${{ matrix.asterisk_version }}
+        run: |
+          ./bootstrap
+          ./configure --with-astversion=$ASTVER \
+            --with-asterisk=./asterisk-$ASTVER/include \
+            DESTDIR=/tmp --enable-warnings-as-errors
+
+      - name: Build
+        run: make clean all
+
+      - name: Check
+        run: make check
+
+  # Build against the asterisk-dev package of a distribution.
+  distro:
+    name: Asterisk from ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:22.04  # Asterisk 18
+          - ubuntu:24.04  # Asterisk 20
+          - ubuntu:26.04  # Asterisk 22
+
+    steps:
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            autoconf automake make gcc libc6-dev libsqlite3-dev \
+            asterisk-dev
+
+      - uses: actions/checkout@v4
+
+      - name: Bootstrap and configure
+        run: |
+          # "1:20.6.0~dfsg+..." => "20.6.0"
+          ASTVER=$(dpkg-query -W -f='${Version}' asterisk-dev |
+                   sed -e 's/^[0-9]*://' -e 's/[^0-9.].*//' | cut -d. -f1-3)
+          echo "Detected Asterisk version: $ASTVER"
+          ./bootstrap
+          ./configure --with-astversion=$ASTVER \
+            --with-asterisk=/usr/include \
+            DESTDIR=/tmp --enable-warnings-as-errors
+
+      - name: Build
+        run: make clean all
+
+      - name: Check
+        run: make check
