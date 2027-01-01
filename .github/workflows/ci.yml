@@ -7,16 +7,18 @@ on:
 
 jobs:
 
-  # Build against pre-packaged Asterisk header tarballs, for versions
-  # that are no longer shipped by any maintained distribution.
-  legacy:
+  # Build against pre-packaged Asterisk header tarballs: the configured
+  # include/ dir of an upstream release, see
+  # contrib/make-asterisk-include-tarball.sh.
+  tarball:
     name: Asterisk ${{ matrix.asterisk_version }} (headers tarball)
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
-        asterisk_version: ['13', '14', '16']
+        asterisk_version: ['13', '14', '16', '17', '18', '19', '20', '21',
+                           '22', '23', '24']
 
     steps:
       - uses: actions/checkout@v4
