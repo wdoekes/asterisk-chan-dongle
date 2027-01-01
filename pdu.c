@@ -9,6 +9,7 @@
 #include "pdu.h"
 #include "helpers.h"			/* dial_digit_code() */
 #include "char_conv.h"			/* utf8_to_hexstr_ucs2() */
+#include "mutils.h"			/* ITEMS_OF() */
 #include "gsm7_luts.h"
 #include "error.h"
 
@@ -518,14 +519,29 @@ EXPORT_DEF int pdu_build_mult(pdu_part_t *pdus, const char *sca, const char *dst
 		} else {
 			split = SMS_UCS2_MAX_LEN;
 		}
-		cnt = (msg_len + split - 1) / split;
-		if (cnt > 255) {
-			chan_dongle_err = E_2BIG;
-			return -1;
-		}
+		/* Moving a surrogate pair to the next part can increase the
+		 * total. Determine all part lengths before writing any UDH. */
+		uint8_t lengths[255];
+		const uint8_t *be = (const uint8_t *)msg;
 		while (off < msg_len) {
-			unsigned r = msg_len - off;
-			unsigned n = r < split ? r : split;
+			if (cnt == ITEMS_OF(lengths)) {
+				chan_dongle_err = E_2BIG;
+				return -1;
+			}
+			size_t remaining = msg_len - off;
+			unsigned n = remaining < split ? remaining : split;
+			/* In UTF-16BE the first byte identifies each surrogate. */
+			if (off + n < msg_len &&
+			    (be[2 * (off + n - 1)] & 0xfc) == 0xd8 &&
+			    (be[2 * (off + n)] & 0xfc) == 0xdc) {
+				--n;
+			}
+			lengths[cnt++] = n;
+			off += n;
+		}
+		off = 0;
+		while (i < cnt) {
+			unsigned n = lengths[i];
 			pdu_udh_t udh;
 			udh.ref = csmsref;
 			udh.order = i + 1;
