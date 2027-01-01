@@ -749,6 +749,12 @@ static struct ast_frame* channel_read (struct ast_channel* channel)
 				if(f->frametype == AST_FRAME_DTMF_BEGIN)
 				{
 					pvt->dtmf_begin_time = ast_tvnow();
+					/* Pass only DTMF_END: the checks below may still
+					 * reject this digit, and a forwarded BEGIN without
+					 * END leaves the peer stuck. Asterisk emulates the
+					 * BEGIN for an END-only digit. */
+					f->frametype = AST_FRAME_NULL;
+					f->subclass_integer = 0;
 				}
 				else if (f->frametype == AST_FRAME_DTMF_END)
 				{
