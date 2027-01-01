@@ -186,7 +186,7 @@ void test_gsm7()
 	for (int i = 0; i < 10; ++i) {
 		for (int j = 0; j < 7; ++j) {
 			char inin[128];
-			strncpy(inin, in, i + 1);
+			memcpy(inin, in, i + 1);
 			inin[i + 1] = 0;
 			uint8_t pdu[256];
 			uint16_t buf16[256];

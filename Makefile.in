@@ -97,7 +97,7 @@ tools/discovery: $(discovery_OBJS)
 	$(LD) $(LDFLAGS) -o $@ $(discovery_OBJS) $(LIBS)
 
 clean:
-	$(RM) $(PROJM) $(PROJS) *.o *.core .*.d autom4te.cache test/test1 test/*.o tools/discovery test/*.o
+	$(RM) $(PROJM) $(PROJS) *.o *.core .*.d autom4te.cache test/test1 test/parse test/gen test/*.o tools/discovery tools/*.o
 
 distclean: clean
 	$(RM) Makefile aclocal.m4 compile \

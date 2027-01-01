@@ -1,6 +1,6 @@
-<a href="https://travis-ci.org/wdoekes/asterisk-chan-dongle">
-  <img alt="Travis Build Status"
-       src="https://api.travis-ci.org/wdoekes/asterisk-chan-dongle.svg"/>
+<a href="https://github.com/wdoekes/asterisk-chan-dongle/actions/workflows/ci.yml">
+  <img alt="CI Build Status"
+       src="https://github.com/wdoekes/asterisk-chan-dongle/actions/workflows/ci.yml/badge.svg"/>
 </a>
 
 chan\_dongle channel driver for Huawei UMTS cards

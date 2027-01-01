@@ -11,6 +11,7 @@
 #include "ast_compat.h"			/* asterisk compatibility fixes */
 
 #include "export.h"			/* EXPORT_DECL EXPORT_DEF */
+#include "cpvt.h"			/* call_state_t */
 
 
 typedef struct channel_var
@@ -27,13 +28,13 @@ EXPORT_DECL struct ast_channel_tech channel_tech;
 #if ASTERISK_VERSION_NUM >= 120000 /* 12+ */
 EXPORT_DECL struct ast_channel* new_channel(
 		struct pvt * pvt, int ast_state, const char * cid_num, int call_idx,
-		unsigned dir, unsigned state, const char * exten,
+		unsigned dir, call_state_t state, const char * exten,
 		const struct ast_assigned_ids *assignedids,
 		const struct ast_channel * requestor);
 #else /* 12- */
 EXPORT_DECL struct ast_channel* new_channel(
 		struct pvt * pvt, int ast_state, const char * cid_num, int call_idx,
-		unsigned dir, unsigned state, const char * exten,
+		unsigned dir, call_state_t state, const char * exten,
 		const struct ast_channel * requestor);
 #endif /* ^12- */
 EXPORT_DECL int queue_control_channel (struct cpvt * cpvt, enum ast_control_frame_type control);
