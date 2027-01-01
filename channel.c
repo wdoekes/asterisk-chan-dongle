@@ -471,6 +471,16 @@ static int channel_digit_begin (struct ast_channel* channel, char digit)
 
 	ast_mutex_lock (&pvt->lock);
 
+	if (CONF_SHARED(pvt, dtmfsend) == DC_DTMFSEND_INBAND)
+	{
+		/* Let Asterisk play the tone, for as long as the digit lasts. */
+		if (asterisk_plays_dtmf(digit))
+			CPVT_SET_FLAGS(cpvt, CALL_FLAG_DTMF_INBAND);
+		ast_mutex_unlock (&pvt->lock);
+		ast_debug (3, "[%s] Send DTMF %c inband (dtmfsend=inband)\n", PVT_ID(pvt), digit);
+		return -1;
+	}
+
 	rv = at_enqueue_dtmf(cpvt, digit);
 	if (rv)
 	{
