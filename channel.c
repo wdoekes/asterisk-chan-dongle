@@ -447,6 +447,14 @@ static int channel_answer (struct ast_channel* channel)
 
 }
 
+/* The digits for which ast_senddigit_begin() plays a tone when we return
+ * non-zero from channel_digit_begin(). */
+static int asterisk_plays_dtmf(char digit)
+{
+	return (digit >= '0' && digit <= '9') || (digit >= 'A' && digit <= 'D') ||
+		digit == '*' || digit == '#';
+}
+
 #/* */
 static int channel_digit_begin (struct ast_channel* channel, char digit)
 {
@@ -466,6 +474,10 @@ static int channel_digit_begin (struct ast_channel* channel, char digit)
 	rv = at_enqueue_dtmf(cpvt, digit);
 	if (rv)
 	{
+		/* Asterisk will play the tone inband; we must tell it to stop
+		 * it again in channel_digit_end(). */
+		if (asterisk_plays_dtmf(digit))
+			CPVT_SET_FLAGS(cpvt, CALL_FLAG_DTMF_INBAND);
 		ast_mutex_unlock (&pvt->lock);
 		if(rv == -1974)
 			ast_log (LOG_WARNING, "[%s] Sending DTMF %c not supported by dongle. Tell Asterisk to generate inband\n", PVT_ID(pvt), digit);
@@ -473,6 +485,7 @@ static int channel_digit_begin (struct ast_channel* channel, char digit)
 			ast_log (LOG_ERROR, "[%s] Error adding DTMF %c command to queue\n", PVT_ID(pvt), digit);
 		return -1;
 	}
+	CPVT_RESET_FLAGS(cpvt, CALL_FLAG_DTMF_INBAND);
 
 	ast_mutex_unlock (&pvt->lock);
 
@@ -483,9 +496,29 @@ static int channel_digit_begin (struct ast_channel* channel, char digit)
 
 
 #/* */
-static int channel_digit_end (attribute_unused struct ast_channel* channel, attribute_unused char digit, attribute_unused unsigned int duration)
+static int channel_digit_end (struct ast_channel* channel, attribute_unused char digit, attribute_unused unsigned int duration)
 {
-	return 0;
+	struct cpvt* cpvt = ast_channel_tech_pvt(channel);
+	struct pvt* pvt;
+	int inband;
+
+	/* ast_senddigit_end() stops the inband tone it started for
+	 * channel_digit_begin() only if we return non-zero. Returning
+	 * non-zero when no tone is playing would stop other generators
+	 * (e.g. music on hold), so only do so when we delegated the digit. */
+	if(!cpvt || cpvt->channel != channel || !cpvt->pvt)
+	{
+		/* channel_digit_begin() returned -1 as well */
+		return -1;
+	}
+	pvt = cpvt->pvt;
+
+	ast_mutex_lock (&pvt->lock);
+	inband = CPVT_TEST_FLAG(cpvt, CALL_FLAG_DTMF_INBAND);
+	CPVT_RESET_FLAGS(cpvt, CALL_FLAG_DTMF_INBAND);
+	ast_mutex_unlock (&pvt->lock);
+
+	return inband ? -1 : 0;
 }
 
 #/* ARCH: move to cpvt level */
